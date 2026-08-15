@@ -1,0 +1,177 @@
+// CineVote database schema
+// Docs: documentation/VOLUME-2-TECHNICAL-ARCHITECTURE.md
+// Provider: MySQL (relational, normalized)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------
+
+enum EventStatus {
+  UPCOMING // created, voting not yet open
+  ACTIVE // voting open
+  CLOSED // voting closed, winner being/been determined
+  COMPLETED // winner announced + archived
+}
+
+enum RecommendationStatus {
+  PENDING // awaiting admin review
+  APPROVED // approved for a future event
+  REJECTED // rejected / inappropriate
+  ARCHIVED // superseded when a new voting round opens
+}
+
+enum MemoryKind {
+  IMAGE
+  VIDEO
+}
+
+// ---------------------------------------------------------------
+// MovieEvents — store movie night sessions.
+// ---------------------------------------------------------------
+
+model MovieEvents {
+  id          String      @id @default(cuid())
+  title       String      @db.VarChar(200)
+  description String?     @db.Text
+  votingStart DateTime?
+  votingEnd   DateTime?
+  watchDate   DateTime?
+  status      EventStatus @default(UPCOMING)
+  createdAt   DateTime    @default(now())
+
+  eventMovies EventMovies[]
+  votes       Vote[]
+  winners     PreviousWinners[]
+  memories    EventMemories[]
+}
+
+// ---------------------------------------------------------------
+// Movies — normalized movie information (fed by TMDb).
+// ---------------------------------------------------------------
+
+model Movies {
+  id          String    @id @default(cuid())
+  tmdbId      Int?      @unique
+  title       String
+  posterUrl   String?
+  backdropUrl String?
+  overview    String?   @db.Text
+  releaseDate DateTime?
+  runtime     Int? // minutes
+  rating      Float? // TMDb vote average 0-10
+  genre       String? // comma-separated genre names
+  // Uploaded media for custom (non-TMDb) submissions — e.g. student-made films.
+  // posterUrl may hold an uploaded poster, and videoUrl a directly-hosted clip.
+  videoUrl String?
+  isCustom Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  recommendations Recommendation[]
+  eventMovies      EventMovies[]
+  winners          PreviousWinners[]
+}
+
+// ---------------------------------------------------------------
+// Recommendations — community submissions for FUTURE events.
+// ---------------------------------------------------------------
+
+model Recommendation {
+  id         String               @id @default(cuid())
+  movieId    String
+  name       String // recommender name
+  department String // recommender department
+  reason     String?              @db.Text
+  status     RecommendationStatus @default(PENDING)
+  createdAt  DateTime             @default(now())
+
+  movie Movies @relation(fields: [movieId], references: [id])
+
+  @@index([movieId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------
+// EventMovies — join table: which movies compete in which event.
+// ---------------------------------------------------------------
+
+model EventMovies {
+  id      String @id @default(cuid())
+  eventId String
+  movieId String
+
+  event MovieEvents @relation(fields: [eventId], references: [id])
+  movie Movies      @relation(fields: [movieId], references: [id])
+  votes Vote[]
+
+  @@index([eventId])
+  @@index([movieId])
+
+  // A movie can appear once per event.
+  @@unique([eventId, movieId])
+}
+
+// ---------------------------------------------------------------
+// Vote — one per device per event.
+// ---------------------------------------------------------------
+
+model Vote {
+  id               String @id @default(cuid())
+  eventMovieId     String
+  // Denormalized event reference so "one vote per device per event"
+  // is enforceable with a single database constraint.
+  eventId          String
+  deviceIdentifier String
+  createdAt        DateTime @default(now())
+
+  eventMovie EventMovies @relation(fields: [eventMovieId], references: [id])
+  event      MovieEvents @relation(fields: [eventId], references: [id])
+
+  @@index([eventMovieId])
+  @@index([eventId])
+  @@unique([eventId, deviceIdentifier])
+}
+
+// ---------------------------------------------------------------
+// PreviousWinners — movie night history archive.
+// ---------------------------------------------------------------
+
+model PreviousWinners {
+  id            String   @id @default(cuid())
+  eventId       String   @unique
+  movieId       String
+  votes         Int
+  completedDate DateTime @default(now())
+
+  event MovieEvents @relation(fields: [eventId], references: [id])
+  movie Movies      @relation(fields: [movieId], references: [id])
+
+  @@index([movieId])
+}
+
+// ---------------------------------------------------------------
+// EventMemories — community photos/videos from a past Movie Night.
+// ---------------------------------------------------------------
+
+model EventMemories {
+  id        String    @id @default(cuid())
+  eventId   String
+  kind      MemoryKind
+  // Server-served upload URL (see lib/uploads.ts) — never an external link.
+  url       String    @db.VarChar(500)
+  caption   String?   @db.VarChar(300)
+  name      String?   @db.VarChar(100) // who shared the memory
+  createdAt DateTime  @default(now())
+
+  event MovieEvents @relation(fields: [eventId], references: [id])
+
+  @@index([eventId])
+}

@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+/* Render native form controls (date/time picker icons, dropdown arrows,
+   scrollbars) in light-on-dark so they're visible against the dark theme. */
+:root {
+  color-scheme: dark;
+}
+
+/* Some browsers keep the native calendar/clock picker indicator dark even with
+   color-scheme: dark, leaving an invisible icon. Invert it explicitly so the
+   affordance is clearly visible and clickable. */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.85;
+  cursor: pointer;
+}
+
+@theme {
+  /* CineVote design tokens — Volume 1 §7 Visual Identity */
+  --color-background: #0b0b0b; /* near black */
+  --color-surface: #1f1f1f; /* cards */
+  --color-surface-light: #2a2a2a; /* raised cards / hover */
+  --color-accent: #e50914; /* movie-inspired red */
+  --color-accent-hover: #f6121d;
+  --color-rating: #f5c518; /* gold / ratings */
+  --color-text: #ffffff;
+  --color-muted: #b3b3b3;
+
+  --font-sans: "Poppins", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", "Poppins", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 0.75rem;
+
+  --animate-fade-in: fade-in 0.5s ease-out;
+  --animate-scale-up: scale-up 0.3s ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes scale-up {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-text font-sans antialiased;
+  }
+
+  ::selection {
+    @apply bg-accent text-white;
+  }
+}
+
+/* Hide horizontal scrollbars on carousels while keeping them scrollable. */
+@layer utilities {
+  .hide-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+
+/* Netflix-style carousel (Current Movie Candidates) themed for the dark UI. */
+@layer components {
+  .cinevote-swiper {
+    /* Make the poster cards stretch to equal heights across slides. */
+    .swiper-slide {
+      @apply h-auto;
+    }
+
+    .swiper-button-next,
+    .swiper-button-prev {
+      color: var(--color-rating);
+      &::after {
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+    }
+
+    .swiper-pagination-bullet {
+      background: var(--color-muted);
+      opacity: 0.5;
+    }
+
+    .swiper-pagination-bullet-active {
+      background: var(--color-accent);
+      opacity: 1;
+    }
+  }
+}

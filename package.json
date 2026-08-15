@@ -1,0 +1,30 @@
+{
+  "name": "cinevote",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CineVote — Community Movie Night Platform",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "start": "npm run start -w frontend",
+    "lint": "npm run lint -w frontend",
+    "typecheck": "npm run typecheck -w frontend",
+    "test": "npm run test -w frontend",
+    "db:generate": "npm run db:generate -w frontend",
+    "db:migrate": "npm run db:migrate -w frontend",
+    "db:seed": "npm run db:seed -w frontend",
+    "db:studio": "npm run db:studio -w frontend",
+    "db:validate": "npm run db:validate -w frontend",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.5.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
