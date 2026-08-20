@@ -105,10 +105,28 @@ export async function getCurrentEvent() {
   if (active) return active;
 
   // Fall back to the latest upcoming event so the site can preview the next
-  // Movie Night. Completed events are handled by the history/winner sections —
-  // they should not masquerade as the "current" event.
-  return prisma.movieEvents.findFirst({
+  // Movie Night.
+  const upcoming = await prisma.movieEvents.findFirst({
     where: { status: "UPCOMING" },
+    orderBy: { createdAt: "desc" },
+    include: {
+      eventMovies: {
+        include: {
+          movie: { select: movieSelect },
+          _count: { select: { votes: true } },
+        },
+        orderBy: { votes: { _count: "desc" } },
+      },
+    },
+  });
+
+  if (upcoming) return upcoming;
+
+  // No live session and no scheduled follow-up? Surface the most recently
+  // completed night so the winner announcement renders right after voting
+  // closes. Once the next event is scheduled, the preview takes over again.
+  return prisma.movieEvents.findFirst({
+    where: { status: "COMPLETED" },
     orderBy: { createdAt: "desc" },
     include: {
       eventMovies: {
@@ -277,7 +295,9 @@ export async function closeEvent(eventId: string) {
       // completed night shows up in "Previous Movie Nights" instead of silently
       // disappearing from history (which looked like the close never happened).
       const leader = [...event.eventMovies].sort(
-        (a, b) => b._count.votes - a._count.votes,
+        (a, b) =>
+          b._count.votes - a._count.votes ||
+          a.movie.title.localeCompare(b.movie.title),
       )[0];
 
       await tx.previousWinners.upsert({
@@ -552,6 +572,11 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
 
         if (rollbackWinner) {
           await tx.previousWinners.deleteMany({ where: { eventId: id } });
+          // Reopening starts a fresh round — the archived winner is already
+          // being removed, so clear the stale tallies too. Otherwise previous
+          // voters get a "you have already voted" 409 and the leaderboard shows
+          // the old cumulative votes from a round that's being redone.
+          await tx.vote.deleteMany({ where: { eventId: id } });
         }
       },
       { isolationLevel: "Serializable" },
@@ -561,6 +586,7 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
       async (tx) => {
         await tx.movieEvents.update({ where: { id }, data });
         await tx.previousWinners.deleteMany({ where: { eventId: id } });
+        await tx.vote.deleteMany({ where: { eventId: id } });
       },
       { isolationLevel: "Serializable" },
     );

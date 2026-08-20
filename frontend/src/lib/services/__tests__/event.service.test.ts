@@ -10,7 +10,7 @@ vi.mock("@/lib/prisma", () => {
   const eventMovies = { count: vi.fn(), createMany: vi.fn(), findMany: vi.fn() };
   const recommendation = { updateMany: vi.fn() };
   const previousWinners = { upsert: vi.fn(), deleteMany: vi.fn() };
-  const vote = { count: vi.fn() };
+  const vote = { count: vi.fn(), deleteMany: vi.fn() };
   const tx = {
     movieEvents,
     eventMovies,
@@ -56,8 +56,8 @@ describe("closeEvent", () => {
       id: "event-1",
       status: "ACTIVE",
       eventMovies: [
-        { id: "em-1", movieId: "movie-1", _count: { votes: 0 } },
-        { id: "em-2", movieId: "movie-2", _count: { votes: 0 } },
+        { id: "em-1", movieId: "movie-1", movie: { title: "Interstellar" }, _count: { votes: 0 } },
+        { id: "em-2", movieId: "movie-2", movie: { title: "Dune" }, _count: { votes: 0 } },
       ],
     } as unknown as FindUniqueEvent);
     vi.mocked(prisma.movieEvents.update).mockResolvedValue({
@@ -70,7 +70,7 @@ describe("closeEvent", () => {
     // The event must still appear in "Previous Movie Nights" rather than
     // silently disappearing, so a winner is archived even with zero votes.
     expect(prisma.previousWinners.upsert).toHaveBeenCalledTimes(1);
-    expect(result?.winner).toEqual({ movieId: "movie-1", votes: 0 });
+    expect(result?.winner).toEqual({ movieId: "movie-2", votes: 0 });
     expect(result?.event).toMatchObject({ status: "COMPLETED" });
     expect(vi.mocked(prisma.movieEvents.update)).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: "COMPLETED" } }),
@@ -96,6 +96,21 @@ describe("closeEvent", () => {
       }),
     );
     expect(result?.winner).toEqual({ movieId: "movie-2", votes: 5 });
+  });
+
+  it("breaks vote ties alphabetically so the winner is deterministic", async () => {
+    vi.mocked(prisma.movieEvents.findUnique).mockResolvedValue({
+      id: "event-1",
+      status: "ACTIVE",
+      eventMovies: [
+        { id: "em-1", movieId: "movie-z", movie: { title: "Zulu" }, _count: { votes: 3 } },
+        { id: "em-2", movieId: "movie-a", movie: { title: "Alpha" }, _count: { votes: 3 } },
+      ],
+    } as unknown as FindUniqueEvent);
+
+    const result = await closeEvent("event-1");
+
+    expect(result?.winner).toEqual({ movieId: "movie-a", votes: 3 });
   });
 
   it("refuses to close an event that never opened voting", async () => {
@@ -184,6 +199,28 @@ describe("updateEvent", () => {
     await updateEvent("event-1", { status: "ACTIVE" });
 
     expect(vi.mocked(prisma.previousWinners.deleteMany)).toHaveBeenCalledWith({
+      where: { eventId: "event-1" },
+    });
+    // A reopened round starts fresh — stale tallies would otherwise block old
+    // voters with a 409 and keep the previous round's cumulative votes.
+    expect(vi.mocked(prisma.vote.deleteMany)).toHaveBeenCalledWith({
+      where: { eventId: "event-1" },
+    });
+  });
+
+  it("clears stale votes when a completed event is reopened to upcoming", async () => {
+    vi.mocked(prisma.movieEvents.findUnique).mockResolvedValue({
+      id: "event-1",
+      status: "COMPLETED",
+      eventMovies: [],
+    } as unknown as FindUniqueEvent);
+
+    await updateEvent("event-1", { status: "UPCOMING" });
+
+    expect(vi.mocked(prisma.previousWinners.deleteMany)).toHaveBeenCalledWith({
+      where: { eventId: "event-1" },
+    });
+    expect(vi.mocked(prisma.vote.deleteMany)).toHaveBeenCalledWith({
       where: { eventId: "event-1" },
     });
   });
@@ -339,6 +376,39 @@ describe("getCurrentEvent", () => {
     const result = await getCurrentEvent();
 
     expect(result?.id).toBe("event-1");
+  });
+
+  it("falls back to the most recent completed event when nothing is scheduled", async () => {
+    // No expired active event, no active, no upcoming — only a completed night.
+    vi.mocked(prisma.movieEvents.findFirst)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "event-3",
+        status: "COMPLETED",
+        eventMovies: [],
+      } as unknown as Awaited<ReturnType<typeof prisma.movieEvents.findFirst>>);
+
+    const result = await getCurrentEvent();
+
+    expect(result?.id).toBe("event-3");
+    expect(result?.status).toBe("COMPLETED");
+  });
+
+  it("prefers an upcoming preview over a completed event", async () => {
+    vi.mocked(prisma.movieEvents.findFirst)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: "event-2",
+        status: "UPCOMING",
+        eventMovies: [],
+      } as unknown as Awaited<ReturnType<typeof prisma.movieEvents.findFirst>>);
+
+    const result = await getCurrentEvent();
+
+    expect(result?.id).toBe("event-2");
   });
 });
 
