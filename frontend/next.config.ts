@@ -10,7 +10,7 @@ const isDev = process.env.NODE_ENV === "development";
 const cspHeader = `
     default-src 'self';
     base-uri 'self';
-    connect-src 'self';
+    connect-src 'self' https://*.supabase.co;
     font-src 'self' https: data:;
     form-action 'self';
     frame-ancestors 'self';

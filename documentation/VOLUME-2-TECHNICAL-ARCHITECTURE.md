@@ -206,17 +206,17 @@ Purpose:
 
 Recommended:
 
-MySQL
+PostgreSQL (via Supabase)
 
 Reason:
 
 - Reliable relational database
 - Good for structured data
-- Suitable for university/community applications
+- Managed Postgres + Storage from the same provider, works with Vercel serverless
 
 Alternative:
 
-PostgreSQL
+MySQL
 
 ---
 
@@ -604,7 +604,7 @@ event_id
 
 kind        # IMAGE | VIDEO
 
-url         # server-served upload path (see /api/v1/uploads/[name])
+url         # public Supabase Storage URL (server-minted upload)
 
 caption
 
@@ -897,7 +897,7 @@ Postman
 
 ## Database Tools
 
-MySQL Workbench
+Supabase SQL Editor
 
 Prisma Studio
 
@@ -924,8 +924,8 @@ Database:
 
 Possible:
 
+- Supabase (Postgres)
 - PlanetScale
-- Railway MySQL
 - AWS RDS
 
 ---

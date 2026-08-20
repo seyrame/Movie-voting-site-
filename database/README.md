@@ -25,5 +25,6 @@ Migrations are generated via `npm run db:migrate`.
 ## Local setup
 
 1. Create `frontend/.env.local` from `frontend/.env.example`.
-2. Set `DATABASE_URL` to your MySQL instance.
+2. Set `DATABASE_URL` to your PostgreSQL instance (Supabase pooler URL for
+   production, or a local Postgres for development).
 3. `npm run db:migrate` to create and migrate the database.

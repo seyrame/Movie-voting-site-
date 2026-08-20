@@ -21,7 +21,7 @@ import {
 
 /**
  * All data hooks follow one rule: try the live API, and fall back to mock data
- * only in development when the API is unreachable (e.g. MySQL not running yet).
+ * only in development when the API is unreachable (e.g. database not running yet).
  * In production the fallback is disabled so users never see fake events/movies —
  * they get a graceful empty state instead.
  */

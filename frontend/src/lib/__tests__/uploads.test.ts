@@ -1,15 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/http";
+
+const { from, createSignedUploadUrl, getPublicUrl } = vi.hoisted(() => ({
+  from: vi.fn(),
+  createSignedUploadUrl: vi.fn(),
+  getPublicUrl: vi.fn(),
+}));
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: vi.fn(() => ({
+    storage: { from },
+  })),
+}));
+
+vi.mock("@/lib/env", () => ({
+  env: {
+    SUPABASE_URL: "https://mock.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role",
+  },
+}));
+
 import {
   assertUploadPath,
-  saveUpload,
+  createUploadSession,
   uploadKind,
   uploadKindFromUrl,
   validateUpload,
 } from "@/lib/uploads";
-import { rm } from "node:fs/promises";
-import path from "node:path";
-import { UPLOADS_DIR } from "@/lib/uploads";
+
+const SUPABASE_URL =
+  "https://mock.supabase.co/storage/v1/object/public/cinevote";
 
 describe("uploadKind", () => {
   it("classifies allow-listed types", () => {
@@ -25,7 +45,7 @@ describe("uploadKind", () => {
 });
 
 describe("uploadKindFromUrl", () => {
-  it("derives the kind from a stored upload URL", () => {
+  it("derives the kind from a legacy relative upload URL", () => {
     expect(uploadKindFromUrl("/api/v1/uploads/x.jpg")).toBe("image");
     expect(uploadKindFromUrl("/api/v1/uploads/x.JPEG")).toBe("image");
     expect(uploadKindFromUrl("/api/v1/uploads/x.webp")).toBe("image");
@@ -34,11 +54,20 @@ describe("uploadKindFromUrl", () => {
     expect(uploadKindFromUrl("/api/v1/uploads/x.mov")).toBe("video");
   });
 
+  it("derives the kind from a Supabase public URL", () => {
+    expect(uploadKindFromUrl(`${SUPABASE_URL}/x.jpg`)).toBe("image");
+    expect(uploadKindFromUrl(`${SUPABASE_URL}/x.mp4`)).toBe("video");
+    expect(uploadKindFromUrl(`${SUPABASE_URL}/abc-123.webp`)).toBe("image");
+  });
+
   it("returns null for anything that is not a stored upload URL", () => {
     expect(uploadKindFromUrl("https://evil.example/x.jpg")).toBeNull();
     expect(uploadKindFromUrl("/uploads/x.jpg")).toBeNull();
     expect(uploadKindFromUrl("/api/v1/uploads/x.exe")).toBeNull();
     expect(uploadKindFromUrl("")).toBeNull();
+    expect(
+      uploadKindFromUrl("https://mock.supabase.co/storage/v1/object/private/cinevote/x.jpg"),
+    ).toBeNull();
   });
 });
 
@@ -107,15 +136,31 @@ describe("assertUploadPath", () => {
     expect(assertUploadPath(undefined)).toBe(true);
   });
 
-  it("accepts well-formed upload URLs", () => {
+  it("accepts well-formed legacy upload URLs", () => {
     expect(assertUploadPath("/api/v1/uploads/abc-123.jpg")).toBe(true);
     expect(assertUploadPath("/api/v1/uploads/AbCd-EF.png")).toBe(true);
     expect(assertUploadPath("/api/v1/uploads/xyz.mp4")).toBe(true);
     expect(assertUploadPath("/api/v1/uploads/xyz.mov")).toBe(true);
   });
 
-  it("rejects absolute URLs, traversal and foreign extensions", () => {
-    expect(assertUploadPath("https://evil.example/api/v1/uploads/x.jpg")).toBe(false);
+  it("accepts well-formed Supabase public URLs", () => {
+    expect(assertUploadPath(`${SUPABASE_URL}/abc-123.jpg`)).toBe(true);
+    expect(assertUploadPath(`${SUPABASE_URL}/AbCd-EF.webp`)).toBe(true);
+    expect(assertUploadPath(`${SUPABASE_URL}/xyz.mp4`)).toBe(true);
+  });
+
+  it("rejects absolute URLs, traversal, private buckets and foreign extensions", () => {
+    expect(
+      assertUploadPath("https://evil.example/api/v1/uploads/x.jpg"),
+    ).toBe(false);
+    expect(
+      assertUploadPath("https://evil.example/storage/v1/object/public/cinevote/x.jpg"),
+    ).toBe(false);
+    expect(
+      assertUploadPath(
+        "https://mock.supabase.co/storage/v1/object/private/cinevote/x.jpg",
+      ),
+    ).toBe(false);
     expect(assertUploadPath("/api/v1/uploads/../etc/passwd")).toBe(false);
     expect(assertUploadPath("/uploads/x.jpg")).toBe(false);
     expect(assertUploadPath("/api/v1/uploads/x.exe")).toBe(false);
@@ -124,16 +169,54 @@ describe("assertUploadPath", () => {
   });
 });
 
-describe("saveUpload", () => {
-  it("persists a file under public/uploads and returns its URL", async () => {
-    const url = await saveUpload({
-      type: "image/png",
-      size: 3,
-      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+describe("createUploadSession", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("mints a signed upload URL and a public URL", async () => {
+    from.mockReturnValue({ createSignedUploadUrl, getPublicUrl });
+    createSignedUploadUrl.mockResolvedValue({
+      data: { signedUrl: "https://mock.supabase.co/signed/abc.png" },
+      error: null,
+    });
+    getPublicUrl.mockReturnValue({
+      data: { publicUrl: `${SUPABASE_URL}/abc.png` },
     });
 
-    expect(url).toMatch(/^\/api\/v1\/uploads\/[\w-]+\.png$/);
-    const filename = path.basename(url);
-    await rm(path.join(UPLOADS_DIR, filename), { force: true });
+    const session = await createUploadSession({ type: "image/png", size: 3 });
+
+    expect(session.uploadUrl).toBe("https://mock.supabase.co/signed/abc.png");
+    expect(session.publicUrl).toBe(`${SUPABASE_URL}/abc.png`);
+    expect(session.path).toMatch(/^[\w-]+\.png$/);
+    expect(createSignedUploadUrl).toHaveBeenCalledWith(session.path);
+  });
+
+  it("throws 500 when Supabase cannot mint a URL", async () => {
+    from.mockReturnValue({ createSignedUploadUrl, getPublicUrl });
+    createSignedUploadUrl.mockResolvedValue({
+      data: null,
+      error: { message: "bucket not found" },
+    });
+
+    try {
+      await createUploadSession({ type: "image/png", size: 3 });
+      throw new Error("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(500);
+    }
+  });
+
+  it("still enforces validation before minting", async () => {
+    from.mockReturnValue({ createSignedUploadUrl, getPublicUrl });
+    try {
+      await createUploadSession({ type: "application/pdf", size: 3 });
+      throw new Error("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(415);
+      expect(createSignedUploadUrl).not.toHaveBeenCalled();
+    }
   });
 });

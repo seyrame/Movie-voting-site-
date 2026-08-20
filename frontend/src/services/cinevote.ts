@@ -124,14 +124,17 @@ export const cinevoteApi = {
     }),
 
   /** Upload a poster image or clip; returns the served URL to attach to a
-   *  recommendation or memory. Admin-only (see POST /api/v1/uploads). */
+   *  recommendation or memory. Admin-only (see POST /api/v1/uploads). The
+   *  server issues a signed Supabase Storage URL; the file bytes are PUT there
+   *  directly, so the returned public URL is safe to persist. */
   uploadFile: async (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
     const res = await fetch(`${config.apiBaseUrl}/uploads`, {
       method: "POST",
-      body: form,
-      headers: adminHeaders(),
+      headers: {
+        "Content-Type": "application/json",
+        ...adminHeaders(),
+      },
+      body: JSON.stringify({ type: file.type, size: file.size }),
     });
     if (!res.ok) {
       let message = `Upload failed (${res.status})`;
@@ -143,8 +146,19 @@ export const cinevoteApi = {
       }
       throw new ApiError(res.status, message);
     }
-    const data = (await res.json()) as { url: string };
-    return data.url;
+    const { uploadUrl, publicUrl } = (await res.json()) as {
+      uploadUrl: string;
+      publicUrl: string;
+    };
+    const put = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!put.ok) {
+      throw new ApiError(put.status, `Upload failed (${put.status})`);
+    }
+    return publicUrl;
   },
 
   castVote: (eventMovieId: string) =>

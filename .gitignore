@@ -23,28 +23,3 @@ npm-debug.log*
 *.sqlite
 *.db
 prisma/*.db
-
-# User-uploaded media (keep the directory, ignore the files)
-frontend/public/uploads/*
-!frontend/public/uploads/.gitkeep
-
-# Editor / OS
-.vscode/*
-!.vscode/extensions.json
-.idea/
-.DS_Store
-Thumbs.db
-
-# User uploads (custom movie posters/videos)
-frontend/public/uploads/*
-!frontend/public/uploads/.gitkeep
-
-# Non-app report / render work kept local only
-greencampus_report_work/
-studio_correction_work/
-.tmp_completed_audit_render/
-.tmp_completed_audit_render2/
-.tmp_completed_audit_report.json
-.tmp_completed_audit_report2.json
-audit_completed_docx.py
-*.docx

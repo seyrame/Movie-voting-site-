@@ -1,13 +1,13 @@
 // CineVote database schema
 // Docs: documentation/VOLUME-2-TECHNICAL-ARCHITECTURE.md
-// Provider: MySQL (relational, normalized)
+// Provider: PostgreSQL (Supabase)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

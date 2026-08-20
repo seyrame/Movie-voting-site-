@@ -11,7 +11,7 @@ let client: PrismaClient | undefined;
 /**
  * Lazy singleton: the client is constructed on first use, never at module load.
  * This matters for `next build` — route modules are imported during the build
- * (and the Docker image build has no runtime secrets), and `new PrismaClient()`
+ * (and the Vercel build has no runtime secrets), and `new PrismaClient()`
  * throws if DATABASE_URL is missing. All access still goes through the same
  * `prisma` export, so call sites are unchanged; env.ts re-validates
  * DATABASE_URL at runtime, so the lazy client always gets a real URL in prod.

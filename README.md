@@ -25,11 +25,12 @@ cinevote
 │   ├── app/api  # Route handlers = the backend (Prisma ORM + TMDb proxy)
 │   ├── src      # React UI, hooks, services, admin dashboard
 │   └── prisma   # Schema, committed migrations, seed
-└── documentation # Volumes 1–3, ADRs
+├── documentation # Volumes 1–3, ADRs
+└── vercel.json   # Vercel config (rootDirectory = frontend)
 ```
 
 The Express-era `backend/` workspace was folded into Next.js route handlers, so
-the product deploys as a single unit plus a MySQL database.
+the product deploys as a single unit plus a managed Postgres + storage layer.
 
 ## Tech Stack
 
@@ -37,7 +38,7 @@ the product deploys as a single unit plus a MySQL database.
 | -------- | ------------------------------------------------------------------------------------------------------------------- |
 | Frontend | React, TypeScript, Next.js, Tailwind CSS, Framer Motion, Zustand, TanStack Query, React Hook Form, Zod, Swiper, Lucide |
 | Backend  | Next.js API Routes (Route Handlers), Prisma ORM                                                                     |
-| Database | MySQL (relational, normalized)                                                                                      |
+| Database | PostgreSQL (Supabase), Supabase Storage for custom media uploads                                                    |
 | External | TMDb (The Movie Database) API for movie metadata                                                                    |
 
 ## Getting Started
@@ -45,7 +46,7 @@ the product deploys as a single unit plus a MySQL database.
 ### Prerequisites
 
 - Node.js >= 20
-- MySQL (local or Docker)
+- A Supabase project (Postgres + Storage) — see [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ### Install
 
@@ -59,12 +60,14 @@ Copy `frontend/.env.example` values into your own environment files:
 
 ```bash
 # frontend/.env.local
-DATABASE_URL="mysql://root:password@localhost:3306/cinevote"
+DATABASE_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true"
+SUPABASE_URL="https://<project-ref>.supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="your_service_role_key"
 TMDB_API_KEY="your_tmdb_v3_key"
 TMDB_ACCESS_TOKEN="your_tmdb_v4_token"
 # Required for the admin dashboard (generous, e.g. `openssl rand -hex 32`).
 ADMIN_API_KEY="a-long-random-admin-key"
-# Leave unset/false unless a reverse proxy is in front (see DEPLOYMENT.md).
+# Leave unset/false for local dev; set true on Vercel (which sets X-Forwarded-For).
 TRUST_PROXY=false
 ```
 
@@ -93,9 +96,9 @@ npm run build       # Production build
 
 ## Deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). In production the Next.js server serves both
-the REST API and the built SPA, so the product deploys as a single unit plus a
-MySQL database (`docker compose up -d --build`, or a manual VPS/PaaS deploy).
+See [DEPLOYMENT.md](DEPLOYMENT.md). Production runs on **Vercel** (Next.js
+serverless — serves both the REST API and the SPA) backed by **Supabase**
+(Postgres database + Storage buckets for custom media).
 
 ## Phases
 
@@ -141,7 +144,7 @@ Admin endpoints require the `x-admin-key` header matching `ADMIN_API_KEY` in
 
 ## Data fallback
 
-In **development**, when the API (or MySQL) is unreachable, the frontend
+In **development**, when the API (or the database) is unreachable, the frontend
 falls back to demo data so the UI remains fully explorable. In **production**
 this fallback is disabled — a failed request shows a graceful empty/error state
 instead of fake events, so users are never shown demo data they could act on.

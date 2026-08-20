@@ -1,3 +1,0 @@
--- AlterTable
-ALTER TABLE `Movies` ADD COLUMN `isCustom` BOOLEAN NOT NULL DEFAULT false,
-    ADD COLUMN `videoUrl` VARCHAR(191) NULL;

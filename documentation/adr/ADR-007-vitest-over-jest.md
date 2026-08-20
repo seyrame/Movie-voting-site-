@@ -12,4 +12,4 @@
 ### Coverage
 
 - **Frontend:** unit tests (`cn`, countdown parts) and component tests (`Button`) via Vitest + RTL.
-- **Backend:** unit tests (device fingerprint, TMDb URL helpers, movie mapping) and API tests via Vitest + Supertest against `createApp()` with the database stubbed. Database (integration) tests require a running MySQL and are run manually.
+- **Backend:** unit tests (device fingerprint, TMDb URL helpers, movie mapping) and API tests via Vitest + Supertest against `createApp()` with the database stubbed. Database (integration) tests require a running PostgreSQL and are run manually.

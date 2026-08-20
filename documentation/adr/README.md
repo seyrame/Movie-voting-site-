@@ -11,5 +11,5 @@ decision, and the consequences.
 | 003 | [Denormalized Vote.eventId](./ADR-003-vote-eventid.md)                                |
 | 004 | [TMDb as Single Source of Movie Metadata](./ADR-004-tmdb-source.md)                   |
 | 005 | [npm Workspaces Monorepo](./ADR-005-npm-workspaces.md)                                |
-| 006 | [MySQL as Primary Database](./ADR-006-mysql-primary.md)                               |
+| 006 | [PostgreSQL (Supabase) as Primary Database](./ADR-006-postgresql-primary.md)          |
 | 007 | [Vitest over Jest for the Test Suite](./ADR-007-vitest-over-jest.md)                  |

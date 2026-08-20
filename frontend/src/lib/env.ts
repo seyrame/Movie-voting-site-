@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+// Copy-paste from .env.example/.env.local can leave a var present but blank
+// (e.g. SUPABASE_SERVICE_ROLE_KEY=""); treat a blank string the same as
+// unset so the server starts and the "not configured" warning fires instead
+// of a hard crash at boot.
+const emptyToUndefined = (v: unknown) =>
+  typeof v === "string" && v.trim() === "" ? undefined : v;
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -15,6 +22,16 @@ const envSchema = z.object({
     .optional()
     .transform((v) => v === "true" || v === "1"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  SUPABASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().default("http://localhost:54321"),
+  ),
+  // Service-role key for Supabase Storage. Server-side only — never expose it
+  // to the browser. Required in production for custom media uploads.
+  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).default("dev-placeholder"),
+  ),
   TMDB_API_KEY: z.string().optional(),
   TMDB_ACCESS_TOKEN: z.string().optional(),
   TMDB_BASE_URL: z.string().url().default("https://api.themoviedb.org/3"),
@@ -34,11 +51,11 @@ function parseEnv(): ServerEnv {
   return parsed.data;
 }
 
-// During `next build` the server isn't serving traffic yet and the Docker build
+// During `next build` the server isn't serving traffic yet and the Vercel build
 // has no runtime secrets (DATABASE_URL etc.) present. Skip hard validation so
 // the image builds without them; it is enforced again at runtime (`next start` /
 // `next dev`) where NEXT_PHASE is unset. The same applies to unit tests, which
-// mock the database rather than requiring a live MySQL.
+// mock the database rather than requiring a live Postgres.
 const duringBuild = process.env.NEXT_PHASE === "phase-production-build";
 const duringTest = process.env.NODE_ENV === "test";
 
@@ -64,6 +81,17 @@ if (!duringBuild && !duringTest) {
       "WARNING: No TMDb credentials set (TMDB_API_KEY or TMDB_ACCESS_TOKEN). " +
         "Movie search, recommendation metadata and trailers will fail until " +
         "one is configured.",
+    );
+  }
+
+  if (
+    env.NODE_ENV === "production" &&
+    (env.SUPABASE_SERVICE_ROLE_KEY === "dev-placeholder" ||
+      env.SUPABASE_URL === "http://localhost:54321")
+  ) {
+    console.warn(
+      "WARNING: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not configured. " +
+        "Custom media uploads (posters/videos/memories) will fail until they are set.",
     );
   }
 }
