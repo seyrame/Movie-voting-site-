@@ -27,6 +27,7 @@ export function CurrentMovies() {
 
   const notStarted =
     !!event?.votingStart && new Date(event.votingStart).getTime() > Date.now();
+  const closed = event?.status === "COMPLETED" || event?.status === "CLOSED";
   const notOpen = !votingEnded && (event?.status !== "ACTIVE" || notStarted);
 
   return (
@@ -46,9 +47,14 @@ export function CurrentMovies() {
             Voting has ended for this event.
           </p>
         )}
-        {notOpen && (
+        {notOpen && !closed && (
           <p className="mt-2 text-sm font-medium text-muted">
             Voting is not open for this event yet.
+          </p>
+        )}
+        {closed && (
+          <p className="mt-2 text-sm font-medium text-muted">
+            Voting is over for this event — see the winner above.
           </p>
         )}
         {hasVoted && (

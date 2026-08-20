@@ -21,7 +21,12 @@ export function Winner() {
   // winner — falling back to `latest` there would show a stale banner and run
   // the infinite confetti animation on every page load until the next event.
   const justCompleted = event?.status === "COMPLETED";
-  const announced = justCompleted && latest ? latest : null;
+  // Only announce a winner when the completed event matches the latest archived
+  // winner. History can lag the current-event refetch (different cache windows),
+  // and showing the *previous* night's winner during the close transition would
+  // be wrong — wait for history to catch up instead.
+  const announced =
+    justCompleted && latest && latest.eventId === event?.id ? latest : null;
   const leadingMovie = isActive && leader ? leader.movie : null;
 
   if (!announced && !leadingMovie) {

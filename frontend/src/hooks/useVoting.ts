@@ -45,13 +45,31 @@ export function useVoting() {
     return () => clearInterval(id);
   }, []);
 
-  // Read the flag on every render instead of memoizing it: multiple useVoting
-  // instances exist (FeaturedMovie, CurrentMovies, Winner), and after a vote
-  // elsewhere the event refetch re-renders them — a stale memo would keep
-  // showing an enabled Vote button that the server then rejects with 409.
-  // Keying by eventId also avoids blocking a legitimate first vote when the
-  // current event changes mid-session.
-  const hasVoted = hasMounted && eventId ? votedFor(eventId) : false;
+  // The server is the source of truth for whether this device voted (it knows
+  // the device cookie and the live vote rows). The localStorage flag is only a
+  // fast-path backstop used before the current-event payload has arrived. Once
+  // the server responds, it wins — crucially, reopening a completed event
+  // clears the votes server-side, so the stale local flag must NOT lock
+  // previous voters out of the reopened round.
+  const serverHasVoted = data?.hasVoted ?? false;
+  const hasVoted =
+    hasMounted && eventId ? (data ? serverHasVoted : votedFor(eventId)) : false;
+
+  // Reconcile the local flag with the authoritative server state so it can't
+  // drift: adopt the server's "voted" verdict, and drop the flag when the
+  // server says this device has no vote for the event (round reopened).
+  useEffect(() => {
+    if (!eventId) return;
+    try {
+      if (serverHasVoted) {
+        localStorage.setItem(storageKey(eventId), "1");
+      } else if (votedFor(eventId)) {
+        localStorage.removeItem(storageKey(eventId));
+      }
+    } catch {
+      // ignore — storage unavailable; the server verdict still applies.
+    }
+  }, [eventId, serverHasVoted]);
 
   const votingEnded = useMemo(() => {
     if (!event?.votingEnd) return false;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Clapperboard, Image as ImageIcon, Play, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -189,6 +189,14 @@ function UploadAdminMemory({
     () => (file ? URL.createObjectURL(file) : null),
     [file],
   );
+
+  // Revoke the blob URL so every file selection doesn't leak memory for the
+  // whole session.
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
 
   const pickFile = (f: File | undefined | null) => {
     setError(null);

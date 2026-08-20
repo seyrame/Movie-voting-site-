@@ -24,6 +24,21 @@ export function deviceIdentifierFromRequest(ip: string, userAgent: string) {
   return createHash("sha256").update(`${ip}|${userAgent}`).digest("hex");
 }
 
+/** True when this device already cast a vote in the given event. */
+export async function hasVotedForEvent(
+  eventId: string,
+  deviceIdentifier: string,
+): Promise<boolean> {
+  if (!deviceIdentifier) return false;
+  const vote = await prisma.vote.findUnique({
+    where: {
+      eventId_deviceIdentifier: { eventId, deviceIdentifier },
+    },
+    select: { id: true },
+  });
+  return !!vote;
+}
+
 export async function castVote(eventMovieId: string, deviceIdentifier: string) {
   const eventMovie = await prisma.eventMovies.findUnique({
     where: { id: eventMovieId },

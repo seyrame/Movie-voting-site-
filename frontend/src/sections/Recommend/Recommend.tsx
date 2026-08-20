@@ -192,12 +192,17 @@ export function Recommend() {
         posterUrl: mode === "custom" ? posterUrl : null,
         videoUrl: mode === "custom" ? videoUrl : null,
       });
+      // Confirm receipt instead of closing silently — otherwise the submit
+      // looks like a no-op. Reset the form and keep the notice visible.
       reset();
       setSelected(null);
       setResults([]);
       setPosterUrl(null);
       setVideoUrl(null);
-      closeRecommendModal();
+      setNoticeType("info");
+      setNotice(
+        "Thanks! Your recommendation has been submitted for the next Movie Night.",
+      );
     } catch (err) {
       setNoticeType("error");
       const message =

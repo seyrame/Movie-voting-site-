@@ -44,8 +44,12 @@ function mockHistory(): HistoryWinner[] {
 }
 
 /** Sane empty/fallback event payload when the API is offline. */
-function fallbackEvent(): { event: MovieEvent | null; nominees: EventMovie[] } {
-  return { event: mockEvent, nominees: mockNominees };
+function fallbackEvent(): {
+  event: MovieEvent | null;
+  nominees: EventMovie[];
+  hasVoted: boolean;
+} {
+  return { event: mockEvent, nominees: mockNominees, hasVoted: false };
 }
 
 export function useEventData() {
@@ -54,14 +58,17 @@ export function useEventData() {
     queryFn: async (): Promise<{
       event: MovieEvent | null;
       nominees: EventMovie[];
+      hasVoted: boolean;
     }> => {
       try {
         const res = await cinevoteApi.getCurrentEvent();
         // A reachable API returning no event is a legitimate empty state —
         // only fall back to demo data when the API itself is unreachable.
-        return res.event ? res.event : { event: null, nominees: [] };
+        return res.event
+          ? { ...res.event, hasVoted: res.hasVoted }
+          : { event: null, nominees: [], hasVoted: false };
       } catch {
-        return IS_DEV ? fallbackEvent() : { event: null, nominees: [] };
+        return IS_DEV ? fallbackEvent() : { event: null, nominees: [], hasVoted: false };
       }
     },
     staleTime: 30_000,
@@ -96,7 +103,9 @@ export function useHistory() {
         return IS_DEV ? mockHistory() : [];
       }
     },
-    staleTime: 60_000,
+    // Keep in sync with the current-event cache so a freshly completed night's
+    // winner doesn't lag behind the event status the Winner section sees.
+    staleTime: 30_000,
     retry: false,
   });
 }

@@ -89,7 +89,9 @@ async function request<T>(
 
 export const cinevoteApi = {
   getCurrentEvent: () =>
-    request<{ event: CurrentEventPayload | null }>("/events/current"),
+    request<{ event: CurrentEventPayload | null; hasVoted: boolean }>(
+      "/events/current",
+    ),
 
   getHistory: () => request<{ winners: HistoryWinner[] }>("/events/history"),
 

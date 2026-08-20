@@ -70,13 +70,15 @@ export function Trailers() {
     try {
       const url = new URL(trailer.trailerUrl);
       url.searchParams.set("autoplay", "1");
-      url.searchParams.set("mute", muted ? "1" : "0");
+      // Keep the mute param stable per trailer: rewriting src on an iframe
+      // reloads it, so a mute toggle would restart the trailer mid-watch.
+      url.searchParams.set("mute", "1");
       url.searchParams.set("playsinline", "1");
       return url.toString();
     } catch {
       return trailer.trailerUrl;
     }
-  }, [trailer, muted, isCustomVideo]);
+  }, [trailer, isCustomVideo]);
 
   if (playable.length === 0 || !current) return null;
 
@@ -231,18 +233,23 @@ export function Trailers() {
               </AnimatePresence>
 
               <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMuted((m) => !m)}
-                  aria-label={muted ? "Unmute trailer" : "Mute trailer"}
-                  className="grid size-9 place-items-center rounded-full border border-white/15 bg-black/50 text-white backdrop-blur transition-colors hover:border-accent hover:bg-accent"
-                >
-                  {muted ? (
-                    <VolumeX className="size-4" />
-                  ) : (
-                    <Volume2 className="size-4" />
-                  )}
-                </button>
+                {/* The mute toggle can't work on a YouTube iframe without
+                    reloading it (which restarts the trailer), so it's only
+                    offered for custom clips that support it natively. */}
+                {isCustomVideo && (
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    aria-label={muted ? "Unmute clip" : "Mute clip"}
+                    className="grid size-9 place-items-center rounded-full border border-white/15 bg-black/50 text-white backdrop-blur transition-colors hover:border-accent hover:bg-accent"
+                  >
+                    {muted ? (
+                      <VolumeX className="size-4" />
+                    ) : (
+                      <Volume2 className="size-4" />
+                    )}
+                  </button>
+                )}
                 {watchUrl && (
                   <a
                     href={watchUrl}

@@ -132,6 +132,17 @@ function EventRow({
 
   const handleOpen = async (isReopen = false) => {
     setNotice(null);
+    // Reopening rolls back the archived winner AND clears every vote cast in
+    // the completed round — a destructive, irreversible action. Ask first so a
+    // misclick can't silently erase a night's result.
+    if (
+      isReopen &&
+      !window.confirm(
+        "Reopen this event for voting? This will remove the declared winner and erase all votes cast in the completed round.",
+      )
+    ) {
+      return;
+    }
     try {
       const existingEnd = event.votingEnd ? new Date(event.votingEnd) : null;
       await updateEvent({
