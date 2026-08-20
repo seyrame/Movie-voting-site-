@@ -26,7 +26,7 @@ cinevote
 │   ├── src      # React UI, hooks, services, admin dashboard
 │   └── prisma   # Schema, committed migrations, seed
 ├── documentation # Volumes 1–3, ADRs
-└── vercel.json   # Vercel config (rootDirectory = frontend)
+└── vercel.json   # Vercel config (framework: nextjs; root dir set in dashboard)
 ```
 
 The Express-era `backend/` workspace was folded into Next.js route handlers, so

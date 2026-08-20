@@ -9,7 +9,7 @@ bucket for custom media (uploaded posters/videos/memories).
 
 | Component | Provider | Notes |
 | --------- | -------- | ----- |
-| Next.js app (UI + `/api/v1`) | Vercel | `rootDirectory: frontend` |
+| Next.js app (UI + `/api/v1`) | Vercel | Root Directory: `frontend` (set in the dashboard) |
 | PostgreSQL | Supabase | Prisma ORM; use the transaction-mode pooler URL |
 | Custom media (images/videos) | Supabase Storage | Public bucket `cinevote` |
 | Movie metadata/trailers | TMDb | v3 key or v4 access token |
@@ -50,16 +50,21 @@ All of these are set in **Vercel → Project → Settings → Environment Variab
 
 ## 3. Apply the database migration
 
-From a machine that can reach the Supabase database (or using the
-transaction-pooler URL in `DATABASE_URL`):
+From a machine that can reach the Supabase database. Use the **session-mode**
+pooler connection (port `5432`) for migrations — the transaction pooler
+(`-pooler.supabase.com:6543?pgbouncer=true`) used at runtime does not support
+Prisma Migrate's DDL and the command hangs. Set it temporarily for the command:
 
 ```bash
 cd frontend
+# Session pooler URL (port 5432), NOT the transaction-pooler URL
+$env:DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres"
 npx prisma migrate deploy
 ```
 
 This creates all tables/enums from the committed migration
-(`prisma/migrations/20260820120000_init`). Optionally seed demo data:
+(`prisma/migrations/20260820120000_init`). The runtime `DATABASE_URL` (Vercel
+and `.env.local`) stays on the transaction pooler. Optionally seed demo data:
 
 ```bash
 npx prisma db seed
@@ -69,8 +74,9 @@ npx prisma db seed
 
 1. Push the repository to GitHub/GitLab/Bitbucket.
 2. In Vercel, **Add New Project** and import the repo.
-3. Vercel auto-detects the framework from `vercel.json`
-   (`framework: nextjs`, `rootDirectory: frontend`). No build settings to tweak.
+3. Set **Root Directory** to `frontend` in **Project Settings → General**
+   (the app lives in the `frontend/` subdirectory of the monorepo). `vercel.json`
+   pins `framework: nextjs`; there are no other build settings to tweak.
 4. Add the environment variables from step 2 (set `TRUST_PROXY=true` for
    production).
 5. **Deploy.** The production URL serves the SPA and the API on the same origin.
@@ -89,6 +95,8 @@ database. No volume mounts are needed.
 npm install
 cd frontend
 cp .env.example .env.local   # fill in real values
+# Migrations use the session pooler (port 5432) — see step 3 above.
+set DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
 npx prisma migrate dev       # apply migrations to your Supabase DB
 npm run dev                  # http://localhost:3000
 ```
