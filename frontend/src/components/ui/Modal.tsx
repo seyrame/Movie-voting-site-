@@ -110,7 +110,7 @@ export function Modal({
             ref={dialogRef}
             tabIndex={-1}
             className={cn(
-              "relative w-full max-w-lg rounded-card border border-white/10 bg-surface p-6 shadow-2xl focus:outline-none",
+              "relative max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-card border border-white/10 bg-surface p-6 shadow-2xl focus:outline-none",
               className,
             )}
             initial={{ opacity: 0, scale: 0.95, y: 12 }}
