@@ -12,18 +12,16 @@ import type {
   MovieEvent,
   Recommendation,
 } from "@/types";
-import {
-  mockEvent,
-  mockNominees,
-  mockUpcoming,
-  mockWinners,
-} from "@/utils/mockData";
+import { mockUpcoming, mockWinners } from "@/utils/mockData";
 
 /**
- * All data hooks follow one rule: try the live API, and fall back to mock data
- * only in development when the API is unreachable (e.g. database not running yet).
- * In production the fallback is disabled so users never see fake events/movies —
- * they get a graceful empty state instead.
+ * Data hooks try the live API first. Recommendations and history fall back to
+ * mock data only in development when the API is unreachable (e.g. database not
+ * running yet); production gets a graceful empty state instead.
+ *
+ * The current event deliberately has NO mock fallback — a fabricated event
+ * would show a fake countdown/voting window instead of the voting start/end
+ * dates the organizer actually configured.
  */
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -43,15 +41,6 @@ function mockHistory(): HistoryWinner[] {
   }));
 }
 
-/** Sane empty/fallback event payload when the API is offline. */
-function fallbackEvent(): {
-  event: MovieEvent | null;
-  nominees: EventMovie[];
-  hasVoted: boolean;
-} {
-  return { event: mockEvent, nominees: mockNominees, hasVoted: false };
-}
-
 export function useEventData() {
   return useQuery({
     queryKey: ["event", "current"],
@@ -62,13 +51,12 @@ export function useEventData() {
     }> => {
       try {
         const res = await cinevoteApi.getCurrentEvent();
-        // A reachable API returning no event is a legitimate empty state —
-        // only fall back to demo data when the API itself is unreachable.
+        // A reachable API returning no event is a legitimate empty state.
         return res.event
           ? { ...res.event, hasVoted: res.hasVoted }
           : { event: null, nominees: [], hasVoted: false };
       } catch {
-        return IS_DEV ? fallbackEvent() : { event: null, nominees: [], hasVoted: false };
+        return { event: null, nominees: [], hasVoted: false };
       }
     },
     staleTime: 30_000,

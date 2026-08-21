@@ -51,6 +51,8 @@ export function Recommend() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Auto-closes the modal shortly after a successful submission.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Guards against out-of-order responses: only the search belonging to the
   // latest input may apply its results.
   const pendingQueryRef = useRef("");
@@ -69,6 +71,7 @@ export function Recommend() {
 
   useEffect(() => {
     if (!isRecommendModalOpen) {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
       setResults([]);
       setSelected(null);
       setShowDropdown(false);
@@ -84,6 +87,14 @@ export function Recommend() {
       return;
     }
   }, [isRecommendModalOpen, reset]);
+
+  // Clear the pending auto-close if this unmounts (e.g. switching to admin view).
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     // Search only applies in TMDb mode; switching to custom clears the picker.
@@ -192,8 +203,8 @@ export function Recommend() {
         posterUrl: mode === "custom" ? posterUrl : null,
         videoUrl: mode === "custom" ? videoUrl : null,
       });
-      // Confirm receipt instead of closing silently — otherwise the submit
-      // looks like a no-op. Reset the form and keep the notice visible.
+      // Confirm receipt, then close on its own shortly after — the submitter
+      // sees the success message without the modal lingering open.
       reset();
       setSelected(null);
       setResults([]);
@@ -203,6 +214,8 @@ export function Recommend() {
       setNotice(
         "Thanks! Your recommendation has been submitted for the next Movie Night.",
       );
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      closeTimer.current = setTimeout(() => closeRecommendModal(), 1800);
     } catch (err) {
       setNoticeType("error");
       const message =
